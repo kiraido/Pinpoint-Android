@@ -40,3 +40,7 @@ The build runs 26 coordinate checks and verifies the signed APK. Keep the genera
 ## License
 
 [MIT](LICENSE) © 2026 kiraido
+
+## 用途说明
+
+本项目仅供学习和测试使用。请在获得授权的环境中使用，并遵守相关法律法规及平台规则。
