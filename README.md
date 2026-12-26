@@ -4,6 +4,20 @@
 
 Pinpoint is an offline Android mock location app for testing with a fixed WGS-84 position. It uses the Android test provider API and requires no root access.
 
+## 1.4 界面
+
+<p>
+  <img src="docs/ready.png" alt="定位就绪" width="30%">
+  <img src="docs/draft.png" alt="运行中回填另一组坐标" width="30%">
+  <img src="docs/darkhistory.png" alt="深色模式下的历史记录" width="30%">
+</p>
+
+上图由 Android 15 Robolectric 测试环境使用示例数据渲染。
+
+- **定位** 页顶部显示定位检查结果。运行时，蓝色卡片显示本次时长和生效的 WGS-84 坐标。输入区会标出“待更新”或“已生效”，可分别复制输入与生效坐标。
+- **历史** 页按日期分组展示记录。**设置** 页可管理历史开关，检查系统定位、位置权限、模拟位置应用及通知权限。
+- 点击右上角的月亮或太阳切换深浅色，问号打开首次使用指南。首次启动跟随系统外观，手动选择会保存在本机。
+
 ## 使用
 
 1. 开启手机定位，在开发者选项里的“选择模拟位置信息应用”中选中 **定点定位**。
@@ -14,7 +28,7 @@ Pinpoint is an offline Android mock location app for testing with a fixed WGS-84
 
 ## 1.3 历史记录
 
-点击首页右上角的 **历史记录** 可查看最近成功开始或更新的坐标。点击一条记录，会同时回填原始经纬度与输入坐标系。核对预览后，再点 **开始模拟** 或 **更新坐标**。回填本身不会改变正在运行的模拟。
+点击底部的 **历史** 可查看最近成功开始或更新的坐标。点击一条记录，会同时回填原始经纬度与输入坐标系。核对预览后，再点 **开始模拟** 或 **更新坐标**。回填本身不会改变正在运行的模拟。
 
 - 默认在应用本地保留最近 50 组，按使用顺序排列。记录包括提交时间、输入坐标系和经纬度。对 GCJ-02 和 BD-09 输入，还会显示对应的 WGS-84 换算结果。
 - 同一坐标系内数值相同的经纬度再次提交后更新时间并置顶。相同数字使用不同坐标系时分别保留。超过上限时移除最早使用的一组。
@@ -35,7 +49,7 @@ Pinpoint is an offline Android mock location app for testing with a fixed WGS-84
 
 使用 **经纬互换** 可交换输入框。手填时如果纬度超过 ±90° 且互换后有效，点击开始或更新会提示互换。标注明显矛盾、分秒达到 60 或超出范围的数据不能提交。
 
-请按数据来源选择 WGS-84、GCJ-02 或 BD-09 经纬度。仅凭数值无法确定坐标系。切换来源会重新解释输入值，输入框保持不变。**查看并复制三种坐标** 可查看并复制任一结果。所有复制结果均为经度在前、纬度在后的纯文本，不含坐标系标签。
+请按数据来源选择 WGS-84、GCJ-02 或 BD-09 经纬度。仅凭数值无法确定坐标系。切换来源会重新解释输入值，输入框保持不变。点击输入框下方的 **WGS-84 预览区** 打开坐标换算面板，点击任一可用结果即可复制。复制结果均为经度在前、纬度在后的纯文本，不含坐标系标签。
 
 位置服务统一接收 WGS-84。最近提交的原始输入及其来源保存在本机，1.0 和 1.1 的旧数据按 WGS-84 读取。转换、编辑或互换不会自动更新运行中的模拟。
 
@@ -43,7 +57,7 @@ Pinpoint is an offline Android mock location app for testing with a fixed WGS-84
 
 ## 运行与停止
 
-- 首页分开显示系统定位、应用位置权限和模拟位置应用设置。通知未授权时，可在应用内停止模拟。
+- 点击首页卡片上的定位检查结果或底部 **设置** 查看各项权限。通知未授权时，可在应用内停止模拟。
 - 运行时显示本次时长和生效坐标。更新坐标不会重置计时。连续点击会被短暂拦截。
 - **复制输入坐标** 按经度、纬度的顺序复制，使用英文逗号分隔。运行中 **复制生效坐标** 只复制当前模拟的 WGS-84 值，忽略尚未提交的修改。
 - **清空输入** 删除首页保存的经纬度和来源，历史列表保留。正在运行的模拟会继续，需单独点击 **停止模拟**。
@@ -66,12 +80,16 @@ $root = (Get-Location).Path
 
 The build runs 242 checks covering coordinate validation, session logic with fake providers, pair recognition, offline conversions and local history. It also verifies the signed APK. Keep signing files private. Physical device behavior has not been verified.
 
+### 可选界面测试
+
+完成构建后，在仓库根目录运行 `./tests/ui/run.ps1`。需要 JDK 21 和 Maven 3.9，首次运行从 Maven Central 和 Google Maven 下载测试依赖。脚本使用 Robolectric 运行 9 项测试，覆盖 Android 8.0 启动与导航，以及 Android 15 布局、历史回填、深色切换、坐标换算和清理提示。渲染图保存在 `test/ui/snapshots/`，测试依赖不会打入 APK。系统定位、后台保活及覆盖安装仍需真机验证。
+
 ## 源码
 
-- [Main.java](src/Main.java) — 界面、授权和本地保存
+- [Main.java](src/Main.java) 和 [Ui.java](src/Ui.java) — 页面、主题、授权和本地保存
 - [Fix.java](src/Fix.java) — 前台服务和 Android 定位接口
 - [Session.java](src/Session.java) — 启停、计时、异常处理和清理状态
-- [History.java](src/History.java) 和 [HistoryDialog.java](src/HistoryDialog.java) — 最近使用记录、回填和删除
+- [History.java](src/History.java) 和 [HistoryPage.java](src/HistoryPage.java) — 最近使用记录、回填和删除
 - [PairReader.java](src/PairReader.java) — 整段文本识别、度分秒和经纬顺序判定
 - [Coordinates.java](src/Coordinates.java) — 离线近似换算和 WGS-84 输出。正向测试采用 [coordtransform 公开样例](https://github.com/wandergis/coordtransform)。
 - [Point.java](src/Point.java) 和 [Check.java](Check.java) — 输入校验与测试

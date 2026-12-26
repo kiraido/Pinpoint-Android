@@ -33,6 +33,12 @@ final class Session {
     }
 
     boolean active() { return active; }
+    boolean hasNetwork() { return network && active; }
+    String elapsed(long now) { return duration(now - started); }
+    boolean matches(String[] wgs) {
+        return active && longitude == Point.parse(wgs[0],180) && latitude == Point.parse(wgs[1],90);
+    }
+    boolean pending(long now) { return now < pendingUntil; }
     boolean needsCleanup() { return !active && (gps || network); }
     boolean busy(long now) { return now < pendingUntil || now < nextRequest; }
     boolean request(long now) {
