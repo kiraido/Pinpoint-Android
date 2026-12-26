@@ -238,6 +238,74 @@ class Check {
         check(live.begin(repeat[0],repeat[1],1000)&&live.copy("","").equals(wgs[0]+","+wgs[1]),"no double conversion");
         live.stop(Session.STOPPED);
     }
+    static void history() {
+        check(new History(null).size()==0 && new History("").size()==0,"empty history on upgrade");
+        History h=new History("");
+        History.Entry first=new History.Entry(100,Crs.GCJ,"111.84","26.58");
+        h.add(first);
+        h.add(new History.Entry(101,Crs.BD,"111.84","26.58"));
+        h.add(new History.Entry(102,Crs.WGS,"111.84","26.58"));
+        check(h.size()==3,"sources are distinct");
+        check(h.get(0).source==Crs.WGS && h.get(2).source==Crs.GCJ,"latest first");
+        h.add(new History.Entry(103,Crs.GCJ,"+111.8400","26.580"));
+        check(h.size()==3 && h.get(0).time==103 && h.get(0).source==Crs.GCJ,"numeric duplicate moves up");
+        check(h.get(0).pair().equals("+111.8400,26.580"),"last input spelling");
+        check(h.get(0).wgs().equals(first.wgs()),"converted value stable");
+        check(!h.remove(first),"stale delete does not erase resubmission");
+        String encoded=h.encode();
+        History loaded=new History(encoded);
+        check(loaded.encode().equals(encoded),"restart round trip");
+        check(loaded.get(0).wgs().equals("111.83464678,26.58354945"),"GCJ history recall");
+        check(loaded.get(2).wgs().equals("111.828202167,26.577218321"),"BD history recall");
+        check(loaded.remove(h.get(1)) && loaded.size()==2 && loaded.get(1).source==Crs.BD,"delete one");
+        check(!loaded.remove(h.get(1)) && loaded.size()==2,"repeat delete");
+        check(new History(loaded.encode()).size()==2,"deletion survives reload");
+        History dirty=new History("bad\n-1,WGS,0,1\n5,GCJ,-122,37\n1,NEW,0,0\n"+
+                "3,WGS,1,91\n4,WGS,1,2,3\n"+encoded+encoded+"broken,WGS,0,0\n");
+        check(dirty.encode().equals(encoded),"skip corrupt rows and duplicate records");
+        History bounded=new History("");
+        for(int i=0;i<History.LIMIT+3;i++)
+            bounded.add(new History.Entry(i+1,Crs.WGS,Integer.toString(i),"-0.000"));
+        check(bounded.size()==50 && bounded.get(49).x.equals("3"),"evict oldest");
+        bounded.add(new History.Entry(1,Crs.WGS,"3.0","0"));
+        check(bounded.size()==50 && bounded.get(0).x.equals("3.0") && bounded.get(49).x.equals("4"),
+                "duplicate at capacity, clock rollback and signed zero");
+        check(new History(bounded.encode()+encoded).size()==50,"bound restored history");
+        History precision=new History("");
+        precision.add(new History.Entry(1,Crs.WGS,"0.00000000000000001","−90"));
+        precision.add(new History.Entry(2,Crs.WGS,"0.00000000000000002","-90"));
+        check(precision.size()==2 && precision.get(1).y.equals("-90"),"precision and unicode sign");
+        check(History.record(encoded,false,104,"GCJ","111","26","111,26").equals(encoded),"disabled");
+        check(History.record(encoded,true,104,"GCJ","111","26","111,26").equals(encoded),"wrong published value");
+        invalid(()->new History.Entry(1,Crs.WGS,"1\n2","3"),"injected delimiter");
+        invalid(()->new History.Entry(1,Crs.BD,"181","30"),"invalid history longitude");
+
+        Fake f=new Fake();
+        Session s=new Session(f);
+        String[] data={""};
+        int[] calls={0};
+        Runnable save=()->{
+            calls[0]++;
+            data[0]=History.record(data[0],true,100+calls[0],first.source.name(),first.x,first.y,s.copy("",""));
+        };
+        f.broken="send gps";
+        check(!s.begin(first.wgsX,first.wgsY,0,save) && calls[0]==0,"failed start excluded");
+        f.broken="";
+        check(s.begin(first.wgsX,first.wgsY,10,save) && calls[0]==1,"start stored once");
+        check(new History(data[0]).get(0).pair().equals(first.pair()),"raw input stored, not WGS twice");
+        for(int i=0;i<120;i++)s.tick("");
+        check(calls[0]==1,"ticks never record");
+        check(s.begin(first.wgsX,first.wgsY,500,save) && calls[0]==2 &&
+                new History(data[0]).size()==1 && new History(data[0]).get(0).time==102,"successful update");
+        data[0]="";
+        check(s.tick("") && data[0].isEmpty() && s.copy("","").equals(first.wgs()),"clear while running");
+        f.broken="send gps";
+        check(!s.begin("111","26",1000,save) && calls[0]==2 && data[0].isEmpty(),"failed update excluded");
+        f.broken="send network";
+        check(s.begin(first.wgsX,first.wgsY,1500,save) && calls[0]==3,"GPS fallback recorded");
+        s.stop(Session.STOPPED);
+        check(calls[0]==3 && new History(data[0]).size()==1,"stop preserves history");
+    }
     public static void main(String[] args) {
         coordinates();
         int inputs = checks;
@@ -247,7 +315,10 @@ class Check {
         recognition();
         int pairs=checks-previous;
         conversions();
+        int beforeHistory=checks;
+        history();
         System.out.println(checks+" passed ("+inputs+" coordinate, "+(previous-inputs)+" session, "+
-                pairs+" recognition, "+(checks-previous-pairs)+" conversion)");
+                pairs+" recognition, "+(beforeHistory-previous-pairs)+" conversion, "+
+                (checks-beforeHistory)+" history)");
     }
 }

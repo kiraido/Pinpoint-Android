@@ -73,7 +73,7 @@ public class Fix extends Service {
                 foreground(x, y);
                 String issue = problem();
                 if (!issue.isEmpty()) s.stop(issue);
-                else if (s.begin(x, y, SystemClock.elapsedRealtime())) {
+                else if (s.begin(x, y, SystemClock.elapsedRealtime(), () -> remember(intent, s))) {
                     handler.postDelayed(update, 1000);
                     return START_NOT_STICKY;
                 }
@@ -83,6 +83,22 @@ public class Fix extends Service {
         }
         finishService();
         return START_NOT_STICKY;
+    }
+
+    // Only called after the first successful publish for a start/update command.
+    // A tick, a permission prompt or a failed command must not create a record.
+    private void remember(Intent intent, Session session) {
+        try {
+            SharedPreferences prefs = getSharedPreferences("point", MODE_PRIVATE);
+            String saved = prefs.getString(History.RECORDS, "");
+            String next = History.record(saved, prefs.getBoolean(History.ENABLED, true),
+                    System.currentTimeMillis(), intent.getStringExtra("source"),
+                    intent.getStringExtra("rawX"), intent.getStringExtra("rawY"), session.copy("", ""));
+            if (!saved.equals(next)) prefs.edit().putString(History.RECORDS, next).apply();
+        } catch (RuntimeException failure) {
+            // An optional history write must never stop an active simulation.
+            android.util.Log.w("Pinpoint", "Unable to record history");
+        }
     }
 
     private void finishService() {

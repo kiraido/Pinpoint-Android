@@ -67,7 +67,11 @@ public class Main extends Activity {
    android.graphics.Insets a=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
    v.setPadding(a.left,a.top,a.right,a.bottom);return w;});
   else getWindow().setStatusBarColor(ink);
-  label("定点定位",29,ink,4).setTypeface(null,1);
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);place(header,4);
+  TextView title=new TextView(this);title.setText("定点定位");title.setTextSize(29);
+  title.setTextColor(ink);title.setTypeface(null,1);
+  header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  header.addView(actionButton("历史记录",false,v->new HistoryDialog(this).show()));
   state=label("",16,-1,16);state.setPadding(dp(16),dp(16),dp(16),dp(16));state.setBackground(bg(ink));
   retry=button("重试清理",true,v->retryCleanup());
   stop=button("停止模拟",false,v->stopFix());
@@ -116,6 +120,11 @@ public class Main extends Activity {
   lon.setText(x);lat.setText(y);lon.setError(null);lat.setError(null);
  }
  void swap(){fill(y(),x());}
+ void recall(History.Entry point){
+  crs=point.source;
+  fill(point.x,point.y);
+  tip(session.active()?"已回填，点击「更新坐标」后生效":"已回填，请核对后开始模拟");
+ }
  void paste(){
   EditText input=new EditText(this);
   input.setMinLines(2);input.setMaxLines(5);input.setTextSize(17);
@@ -253,7 +262,8 @@ public class Main extends Activity {
    prefs.edit().putBoolean("asked",true).apply();ask(new String[]{POST_NOTIFICATIONS},2);return;
   }
   if(!session.request(SystemClock.elapsedRealtime()))return;
-  try{startForegroundService(new Intent(this,Fix.class).putExtra("x",wgs[0]).putExtra("y",wgs[1]));}
+  try{startForegroundService(new Intent(this,Fix.class).putExtra("x",wgs[0]).putExtra("y",wgs[1])
+    .putExtra("source",crs.name()).putExtra("rawX",x()).putExtra("rawY",y()));}
   catch(RuntimeException e){session.requestFailed();tip("无法启动定位服务，请检查应用权限");}
   render();
  }

@@ -12,6 +12,15 @@ Pinpoint is an offline Android mock location app for testing with a fixed WGS-84
 4. 切换到待测试应用。需要换位置时，回到定点定位修改数值，点击 **更新坐标**。
 5. 测试结束后点击 **停止模拟**。如果提示清理未完成，按下方说明处理。
 
+## 1.3 历史记录
+
+点击首页右上角的 **历史记录** 可查看最近成功开始或更新的坐标。点击一条记录，会同时回填原始经纬度与输入坐标系。核对预览后，再点 **开始模拟** 或 **更新坐标**。回填本身不会改变正在运行的模拟。
+
+- 默认在应用本地保留最近 50 组，按使用顺序排列。记录包括提交时间、输入坐标系和经纬度。对 GCJ-02 和 BD-09 输入，还会显示对应的 WGS-84 换算结果。
+- 同一坐标系内数值相同的经纬度再次提交后更新时间并置顶。相同数字使用不同坐标系时分别保留。超过上限时移除最早使用的一组。
+- 只在首次发送定位成功后记录此次操作。粘贴、预览、回填、启动失败和后台每秒更新均不会新增历史。旧版保留的输入仍显示在首页，升级时不会自动补录。
+- 可关闭 **保存模拟历史** 暂停新增，已有记录继续保留。点击 **删除** 或 **清空历史** 后需要确认。删除历史不会停止模拟，也不会清除首页最近提交的输入。需要移除两处数据时，另点首页 **清空输入**。
+
 ## 1.2 坐标识别与换算
 
 点击 **粘贴识别** 时才会读取剪贴板中的一条文本。可在弹窗中编辑，点击 **识别** 后只填入两个输入框。每次识别一组，最多 512 个字符。不解析地图链接或批量列表。
@@ -37,7 +46,7 @@ Pinpoint is an offline Android mock location app for testing with a fixed WGS-84
 - 首页分开显示系统定位、应用位置权限和模拟位置应用设置。通知未授权时，可在应用内停止模拟。
 - 运行时显示本次时长和生效坐标。更新坐标不会重置计时。连续点击会被短暂拦截。
 - **复制输入坐标** 按经度、纬度的顺序复制，使用英文逗号分隔。运行中 **复制生效坐标** 只复制当前模拟的 WGS-84 值，忽略尚未提交的修改。
-- **清空输入** 同时删除本地保存的经纬度。正在运行的模拟会继续，需单独点击 **停止模拟**。
+- **清空输入** 删除首页保存的经纬度和来源，历史列表保留。正在运行的模拟会继续，需单独点击 **停止模拟**。
 - 如果撤销授权或进程中断，应用会根据本地记录提示可能尚未清理的 GPS 或网络测试定位。请在开发者选项中重新选中 **定点定位**，返回点击 **重试清理**。清理后确认系统定位正常。如仍有异常，请取消模拟位置授权，必要时重启手机。应用不会在进程重启后自动恢复模拟。
 
 前台服务约每秒更新一次 GPS 测试位置，并在可用时更新网络定位提供程序。模拟位置会影响其他应用，部分应用会拒绝模拟位置或采用其他定位来源。请仅在有权测试的环境中使用。
@@ -55,13 +64,14 @@ $root = (Get-Location).Path
 
 脚本会运行坐标及模拟服务逻辑测试，生成并验证签名 APK。默认首次构建会在仓库根目录生成本机签名文件 `pin.p12` 和明文密码文件 `pin.pass`。如需沿用外部签名，在命令末尾添加 `-signingDir "签名目录的绝对路径"`，该目录须包含上述两个文件。请妥善保管这两个文件，勿分享或提交。不同签名的安装包无法直接覆盖安装。
 
-The build runs 211 checks covering coordinate validation, session logic with fake providers, pair recognition and offline conversions. It also verifies the signed APK. Keep signing files private. Physical device behavior has not been verified.
+The build runs 242 checks covering coordinate validation, session logic with fake providers, pair recognition, offline conversions and local history. It also verifies the signed APK. Keep signing files private. Physical device behavior has not been verified.
 
 ## 源码
 
 - [Main.java](src/Main.java) — 界面、授权和本地保存
 - [Fix.java](src/Fix.java) — 前台服务和 Android 定位接口
 - [Session.java](src/Session.java) — 启停、计时、异常处理和清理状态
+- [History.java](src/History.java) 和 [HistoryDialog.java](src/HistoryDialog.java) — 最近使用记录、回填和删除
 - [PairReader.java](src/PairReader.java) — 整段文本识别、度分秒和经纬顺序判定
 - [Coordinates.java](src/Coordinates.java) — 离线近似换算和 WGS-84 输出。正向测试采用 [coordtransform 公开样例](https://github.com/wandergis/coordtransform)。
 - [Point.java](src/Point.java) 和 [Check.java](Check.java) — 输入校验与测试

@@ -74,6 +74,10 @@ final class Session {
     }
 
     boolean begin(String lon, String lat, long now) {
+        return begin(lon, lat, now, () -> {});
+    }
+
+    boolean begin(String lon, String lat, long now, Runnable onSubmitted) {
         pendingUntil = 0;
         if (needsCleanup()) return false;
         try {
@@ -90,10 +94,13 @@ final class Session {
                 }
             }
             if (!active) started = now;
-            return publish();
+            if (!publish()) return false;
         } catch (RuntimeException failure) {
             return stop("启动失败，请检查模拟位置授权和系统定位");
         }
+        // Report only explicit submissions, never the periodic refresh.
+        onSubmitted.run();
+        return true;
     }
 
     boolean tick(String problem) {
