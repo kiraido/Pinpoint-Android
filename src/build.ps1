@@ -10,7 +10,7 @@ $jar="$platform\android.jar"
 New-Item -ItemType Directory -Force ../classes,../dex,../gen,../test | Out-Null
 RunBuildTool "$bt\aapt2.exe" compile --dir res -o ../res.zip
 RunBuildTool "$bt\aapt2.exe" link -I $jar --manifest AndroidManifest.xml --java ../gen -o ../base.apk ../res.zip
-RunBuildTool "$jdk\javac.exe" -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar;$bt\core-lambda-stubs.jar" -d ../classes Main.java Fix.java Point.java Session.java ../gen/cn/local/pinpoint/R.java
+RunBuildTool "$jdk\javac.exe" -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar;$bt\core-lambda-stubs.jar" -d ../classes Main.java Fix.java Point.java Session.java Coordinates.java PairReader.java ../gen/cn/local/pinpoint/R.java
 RunBuildTool "$jdk\javac.exe" -encoding UTF-8 -cp ../classes -d ../test ../Check.java
 RunBuildTool "$jdk\java.exe" -cp "../classes;../test" cn.local.pinpoint.Check
 RunBuildTool "$jdk\jar.exe" cf ../classes.jar -C ../classes .

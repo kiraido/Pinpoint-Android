@@ -2,6 +2,7 @@ package cn.local.pinpoint;
 
 import java.util.HashSet;
 import java.util.Set;
+import cn.local.pinpoint.Coordinates.Crs;
 
 class Check {
     private static int checks;
@@ -22,6 +23,9 @@ class Check {
             }
         }
         check(Point.pair(" −0。00001 "," 0.10 ").equals("-0.00001,0.10"), "plain decimal copy");
+        invalid(()->Point.parse("180.0000000000000001",180),"longitude rounding");
+        invalid(()->Point.parse("-90.00000000000000001",90),"latitude rounding");
+        invalid(()->Point.parse("0".repeat(129),180),"too long");
         try {
             Point.pair("90","91");
             throw new AssertionError("copy invalid");
@@ -148,11 +152,102 @@ class Check {
         check(f.installed.isEmpty() && !new Session(f).needsCleanup(), "clean relaunch");
     }
 
+    static void pair(String text,String x,String y,boolean ambiguous,boolean reversed) {
+        PairReader p=PairReader.read(text);
+        check(p.x.equals(x)&&p.y.equals(y)&&p.ambiguous==ambiguous&&p.reversed==reversed,
+                "recognition: "+text+" => "+p.display());
+    }
+    static void invalid(Runnable action,String name) {
+        try { action.run(); throw new AssertionError("accepted invalid "+name); }
+        catch (IllegalArgumentException expected) { checks++; }
+    }
+    static void recognition() {
+        pair("111.840123,26.580456","111.840123","26.580456",false,false);
+        pair("经度：111.840123 纬度：26.580456","111.840123","26.580456",false,false);
+        pair("111.84 26.58","111.84","26.58",false,false);
+        pair("26.58\t111.84","111.84","26.58",false,true);
+        pair("26.58\n111.84","111.84","26.58",false,true);
+        pair("纬度:26.58经度:111.84","111.84","26.58",false,true);
+        pair("经度：１１１．８４，纬度：２６．５８","111.84","26.58",false,false);
+        pair("LAT=20; Lng=72","72","20",false,true);
+        pair("longItude: 77, latitude: 12","77","12",false,false);
+        pair("东经111度50分24秒 北纬26度34分48秒","111.84","26.58",false,false);
+        pair("111°50′24″E 26°34′48″N","111.84","26.58",false,false);
+        pair("S 26° 34' 48\" , W 111° 50' 24\"","-111.84","-26.58",false,true);
+        pair("西经 75°30′ 南纬 15°45′","-75.5","-15.75",false,false);
+        pair("经度:75W，纬度:15S","-75","-15",false,false);
+        pair("−0°30′, 111°30.6′","111.51","-0.5",false,true);
+        pair("180°0′0″,90°0′0″","180","90",false,false);
+        pair("E 90 N 89","90","89",false,false);
+        pair("-80,40","-80","40",true,false);
+        pair("90 30","90","30",true,false);
+        pair("0,0","0","0",false,false);
+        pair("-.5,120.0","120","-0.5",false,true);
+        pair("N26°34'48.36\" E111°50'24\"","111.84","26.5801",false,true);
+        pair("111° 50′ 24″ 26° 34′ 48″","111.84","26.58",false,false);
+        pair("经度 111.84\n纬度 26.58","111.84","26.58",false,false);
+        pair("南纬26.58，西经111.84","-111.84","-26.58",false,true);
+        pair("26°34′48″N,111°50′24″E","111.84","26.58",false,true);
+        for(String s:new String[]{null,"","1","11,","11,,12","1 2 3","111.84,26.58,123","纬度111,经度26",
+                "北纬26,南纬22","0,181","91,91","111°60′,26","111°30′60″,26","111°30.5′1″,26",
+                "111.5°1′,26","180°0′1″,0","E-111,26","W+111,26","E111W,26","东经111,北纬-26",
+                "111,90°0′0.1″","26e2,10","NaN,10","12,Infinity","地点123 111.84 26.58",
+                "111°30′-1″,26","1 E 2","https://maps.example/?loc=111,26","123,10 extra", "1".repeat(513)})
+            invalid(()->PairReader.read(s),s);
+    }
+    static void near(Coordinates p,double x,double y,double tolerance,String name) {
+        check(Math.abs(p.lon-x)<tolerance && Math.abs(p.lat-y)<tolerance,name+" "+p.pair());
+    }
+    static void conversions() {
+        // Public forward vectors: https://github.com/wandergis/coordtransform
+        Coordinates ref=new Coordinates(116.404,39.915);
+        near(ref.convert(Crs.WGS,Crs.GCJ),116.41024449916938,39.91640428150164,1e-9,"GPS to GCJ");
+        near(ref.convert(Crs.GCJ,Crs.BD),116.41036949371029,39.92133699351022,1e-9,"GCJ to BD");
+        String[] gps=Coordinates.forService("116.41024449916938","39.91640428150164",Crs.GCJ);
+        near(Coordinates.parse(gps[0],gps[1]),116.404,39.915,1e-8,"GCJ service");
+        Coordinates bd=ref.convert(Crs.WGS,Crs.BD);
+        String[] fromBd=Coordinates.forService(Coordinates.decimal(bd.lon),Coordinates.decimal(bd.lat),Crs.BD);
+        near(Coordinates.parse(fromBd[0],fromBd[1]),116.404,39.915,1e-8,"BD service");
+        String[] legacy=Coordinates.forService("-0.00000000001","0.10",Crs.restore(null));
+        check(legacy[0].equals("-0.00000000001")&&legacy[1].equals("0.10"),"1.1 prefs preserved");
+        check(Crs.restore("BD")==Crs.BD&&Crs.restore("GCJ")==Crs.GCJ&&Crs.restore("?")==Crs.WGS,"restore crs");
+        check(Coordinates.decimal(0.0000001).equals("0.0000001"),"no exponent");
+        check(Coordinates.decimal(-0.00000000001).equals("0"),"no negative zero");
+        invalid(()->Coordinates.forService("181","30",Crs.GCJ),"bad longitude");
+        invalid(()->Coordinates.forService("111","91",Crs.BD),"bad latitude");
+        invalid(()->new Coordinates(Double.NaN,0),"NaN");
+        invalid(()->new Coordinates(-122,37).convert(Crs.WGS,Crs.BD),"outside regional bounds");
+        invalid(()->Coordinates.forService("-122","37",Crs.GCJ),"outside service bounds");
+        invalid(()->new Coordinates(137.8347,40).convert(Crs.WGS,Crs.GCJ),"edge");
+        check(Coordinates.forService("-122","37",Crs.WGS)[0].equals("-122"),"WGS global");
+        for(Coordinates p:new Coordinates[]{ref,new Coordinates(111.84,26.58),new Coordinates(105,35),
+                new Coordinates(121.4737,31.2304),new Coordinates(87.62,43.82),new Coordinates(113.26,23.13)}){
+            for(Crs source:Crs.values()) for(Crs target:Crs.values()){
+                Coordinates q=p.convert(source,target);
+                near(q.convert(target,source),p.lon,p.lat,1e-8,source+" via "+target);
+            }
+        }
+        PairReader raw=PairReader.read("北纬26度34分48秒 东经111度50分24秒");
+        String[] wgs=Coordinates.forService(raw.x,raw.y,Crs.GCJ);
+        Fake f=new Fake();
+        Session live=new Session(f);
+        check(live.begin(wgs[0],wgs[1],0),"recognized pair starts");
+        near(new Coordinates(f.lon,f.lat).convert(Crs.WGS,Crs.GCJ),111.84,26.58,1e-8,"actual sent");
+        check(live.copy(raw.x,raw.y).equals(wgs[0]+","+wgs[1]),"copy actual WGS");
+        String[] repeat=Coordinates.forService(raw.x,raw.y,Crs.GCJ);
+        check(live.begin(repeat[0],repeat[1],1000)&&live.copy("","").equals(wgs[0]+","+wgs[1]),"no double conversion");
+        live.stop(Session.STOPPED);
+    }
     public static void main(String[] args) {
         coordinates();
         int inputs = checks;
         controls();
         failures();
-        System.out.println(checks+" passed ("+inputs+" coordinate, "+(checks-inputs)+" session)");
+        int previous=checks;
+        recognition();
+        int pairs=checks-previous;
+        conversions();
+        System.out.println(checks+" passed ("+inputs+" coordinate, "+(previous-inputs)+" session, "+
+                pairs+" recognition, "+(checks-previous-pairs)+" conversion)");
     }
 }

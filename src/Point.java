@@ -1,12 +1,12 @@
 package cn.local.pinpoint;
 final class Point {
  static double parse(String raw,int max){
-  if(raw==null)throw new IllegalArgumentException();
+  if(raw==null||raw.length()>128)throw new IllegalArgumentException();
   String s=raw.trim().replace('−','-').replace('。','.');
   if(!s.matches("[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)")) throw new IllegalArgumentException();
-  double d=Double.parseDouble(s);
-  if(Math.abs(d)>max)throw new IllegalArgumentException();
-  return d;
+  java.math.BigDecimal value=new java.math.BigDecimal(s);
+  if(value.abs().compareTo(java.math.BigDecimal.valueOf(max))>0)throw new IllegalArgumentException();
+  return value.doubleValue();
  }
  static String pair(String x,String y){
   parse(x,180);parse(y,90);

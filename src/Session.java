@@ -154,7 +154,7 @@ final class Session {
         }
         if (now < pendingUntil) return active ? "正在更新坐标…" : "正在启动…";
         if (active) return "模拟中  ·  GPS" + (network ? " + 网络" : "") +
-                "  ·  " + duration(now - started) + "\n" + coordinates();
+                "  ·  " + duration(now - started) + "\nWGS-84  ·  " + coordinates();
         if (!problem.isEmpty()) return "待设置  ·  " + problem;
         if (SELECT_APP.equals(message) || LOCATION_OFF.equals(message) || NO_PERMISSION.equals(message))
             return "已停止模拟，条件已恢复，可重新开始";
